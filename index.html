@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>排版细节精修版 v22.10 (阴影截断修复)</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;500;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@2.5.0/fonts/remixicon.css" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    
+    <!-- 外部 CSS 文件 -->
+    <link rel="stylesheet" href="style.css">
+    
+    <style id="user-custom-css"></style>
+    <style id="preface-custom-css"></style>
+</head>
+<body>
+
+    <div class="mobile-toggle" onclick="toggleSidebar()"><i class="ri-settings-3-line"></i></div>
+    <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+    <div class="modal-overlay" id="customModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <i class="ri-information-line" style="color:var(--accent)"></i>
+                <span id="modalTitle">系统提示</span>
+            </div>
+            <div class="modal-body" id="modalBody">内容文本...</div>
+            <div class="modal-footer">
+                <button class="modal-btn cancel" onclick="closeModal()">取消</button>
+                <button class="modal-btn confirm" id="modalConfirmBtn">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-box" id="customToast">
+        <i class="ri-checkbox-circle-fill"></i>
+        <span id="toastMsg">操作成功</span>
+    </div>
+
+    <div class="sidebar">
+        <div class="brand">Book Pagination v22.10</div>
+
+        <details open>
+            <summary>撰写内容</summary>
+            <div class="panel-content">
+                <div class="control-group">
+                    <label>章节 / 顶部小标</label>
+                    <input type="text" id="inputChapter" value="Cities & Signs">
+                </div>
+                
+                <div class="control-group">
+                    <label>文章大标题 (支持换行)</label>
+                    <textarea id="inputTitle" rows="2">看不见的城市</textarea>
+                    
+                    <div class="align-group">
+                        <button class="align-btn" onclick="setTitleAlign('left')" title="左对齐"><i class="ri-align-left"></i></button>
+                        <button class="align-btn active" onclick="setTitleAlign('center')" title="居中"><i class="ri-align-center"></i></button>
+                        <button class="align-btn" onclick="setTitleAlign('right')" title="右对齐"><i class="ri-align-right"></i></button>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>作者署名</label>
+                    <input type="text" id="inputAuthor" value="[意] 卡尔维诺">
+                </div>
+                <div class="control-group">
+                    <label>正文内容</label>
+                    <textarea id="inputText" placeholder="在此处粘贴文字..."></textarea>
+                </div>
+                
+                <div class="control-group" style="display:flex; gap:10px;">
+                    <div style="flex:1">
+                        <label>页脚左侧</label>
+                        <input type="text" id="inputFooterLeft" value="Classic Series">
+                    </div>
+                    <div style="flex:1">
+                        <label>页脚右侧 (前缀)</label>
+                        <input type="text" id="inputFooterRight" value="PAGE.">
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>TXT编码</label>
+                    <select id="encodingSelect">
+                        <option value="utf-8">UTF-8</option>
+                        <option value="gbk">GBK</option>
+                    </select>
+                </div>
+                
+                <div class="control-group" style="display:flex; gap:10px;">
+                    <button class="btn" style="flex:1" onclick="document.getElementById('fileInput').click()"><i class="ri-folder-open-line"></i> 导入 TXT</button>
+                    <button class="btn" style="flex:0.5; border-color:#553333; color:#aa6666" onclick="clearTextContent()" title="清空正文内容"><i class="ri-delete-bin-line"></i> 清空</button>
+                </div>
+                <input type="file" id="fileInput" accept=".txt" style="display:none" onchange="handleFile(this)">
+            </div>
+        </details>
+        
+        <details>
+            <summary>序言 (Preface) 设置</summary>
+            <div class="panel-content">
+                <div class="control-group">
+                    <label style="display:flex; align-items:center; cursor:pointer;">
+                        <input type="checkbox" id="prefaceEnable" onchange="reRenderPages()" style="width:auto; margin-right:8px;"> 
+                        <span style="color:var(--accent); font-weight:700;">启用序言部分</span>
+                    </label>
+                </div>
+
+                <div id="prefaceControls" style="border-left:2px solid var(--border-color); padding-left:12px; margin-left:5px; transition:all 0.3s; opacity:0.5; pointer-events:none;">
+                    <div class="control-group">
+                        <label>序言内容</label>
+                        <textarea id="prefaceText" style="min-height:80px;">此处可以写一些关于文章的引言、题记或者是推荐语...</textarea>
+                    </div>
+
+                    <div class="control-group">
+                        <label>字体 (Font)</label>
+                        <select id="prefaceFontSelect" onchange="updatePrefaceStyle()">
+                            <option value="'Noto Serif SC', serif">思源宋体</option>
+                            <option value="sans-serif">无衬线体</option>
+                            <option value="serif">系统宋体</option>
+                            <option value="cursive">手写体/楷体</option>
+                        </select>
+                        <button class="btn" onclick="document.getElementById('prefaceFontUpload').click()" style="margin-top:5px; padding:6px; font-size:11px;">
+                            <i class="ri-upload-2-line"></i> 上传特殊字体
+                        </button>
+                        <input type="file" id="prefaceFontUpload" accept=".ttf,.otf,.woff" style="display:none" onchange="handleCustomPrefaceFont(this)">
+                    </div>
+
+                    <div class="control-group" style="display:flex; gap:10px;">
+                        <div style="flex:1">
+                            <label>颜色</label>
+                            <input type="color" id="prefaceColor" value="#666666" oninput="updatePrefaceStyle()">
+                        </div>
+                        <div style="flex:1">
+                            <label>字号 (px)</label>
+                            <input type="number" id="prefaceSizeInput" value="13" style="width:100%" oninput="document.getElementById('prefaceSize').value=this.value; updatePrefaceStyle()">
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label>字号滑块</label>
+                        <input type="range" id="prefaceSize" min="10" max="24" value="13" oninput="document.getElementById('prefaceSizeInput').value=this.value; updatePrefaceStyle()">
+                    </div>
+
+                    <div class="control-group">
+                        <label>透明度</label>
+                        <input type="range" id="prefaceOpacity" min="0.1" max="1" step="0.1" value="1" oninput="updatePrefaceStyle()">
+                    </div>
+
+                    <div class="control-group">
+                        <label>专属 CSS (针对 .preface-section)</label>
+                        <textarea id="prefaceCss" class="code-editor" style="min-height:60px;" placeholder="/* 例: */&#10;font-style: italic;&#10;border: none;" oninput="updatePrefaceStyle()"></textarea>
+                        <div style="display:flex; gap: 10px; margin-top:5px;">
+                            <button class="btn" onclick="applyPrefaceCss()" style="border-color:#4a8; color:#4a8; flex:1; padding:8px;"><i class="ri-check-line"></i> 立即应用</button>
+                            <button class="btn" onclick="clearPrefaceCss()" style="border-color:#b55; color:#b55; flex:0.6; padding:8px;"><i class="ri-delete-bin-line"></i> 清除</button>
+                        </div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>专属 JS (针对序言)</label>
+                        <textarea id="prefaceJs" class="code-editor" style="min-height:60px;" placeholder="// 示例:&#10;document.querySelector('.preface-section').style.border = '2px solid red';"></textarea>
+                        <div style="display:flex; gap: 10px; margin-top:5px;">
+                            <button class="btn" onclick="applyPrefaceJs()" style="border-color:#4a8; color:#4a8; flex:1; padding:8px;"><i class="ri-check-line"></i> 立即应用</button>
+                            <button class="btn" onclick="clearPrefaceJs()" style="border-color:#b55; color:#b55; flex:0.6; padding:8px;"><i class="ri-delete-bin-line"></i> 清除</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <details>
+            <summary>多图层装饰系统</summary>
+            <div class="panel-content">
+                <div class="control-group" style="background: rgba(255,255,255,0.03); padding:15px; border-radius:8px; border:1px solid var(--border-color);">
+                    <label style="color:var(--accent); font-size:13px; margin-bottom:10px;">添加新贴纸</label>
+                    <button class="btn" onclick="document.getElementById('stickerUpload').click()"><i class="ri-add-circle-line"></i> 上传图片 (PNG/JPG)</button>
+                    <input type="file" id="stickerUpload" accept="image/png, image/jpeg, image/gif" style="display:none" onchange="handleAddSticker(this)">
+                </div>
+                
+                <div id="stickerControls" style="display:none; border-top:1px dashed #444; margin-top:15px; padding-top:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <label style="color:var(--accent); margin:0;">当前选中图层</label>
+                        <div class="icon-btn-group">
+                            <button class="icon-btn" onclick="duplicateSticker()" title="复制"><i class="ri-file-copy-line"></i></button>
+                            <button class="icon-btn" onclick="deleteSticker()" title="删除" style="color:#e55; border-color:#522"><i class="ri-delete-bin-line"></i></button>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <label>应用范围</label>
+                        <select id="stickerScope" onchange="updateSelectedSticker('scope', this.value)">
+                            <option value="all">应用到所有页面</option>
+                            <option value="first">仅第一页</option>
+                            <option value="last">仅最后一页</option>
+                            <option value="first-last">首尾呼应</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label>图层层级</label>
+                        <div class="icon-btn-group">
+                            <button class="icon-btn" onclick="changeLayer('up')"><i class="ri-arrow-up-line"></i> 上移</button>
+                            <button class="icon-btn" onclick="changeLayer('down')"><i class="ri-arrow-down-line"></i> 下移</button>
+                            <button class="icon-btn" onclick="changeLayer('top')"><i class="ri-upload-line"></i> 置顶</button>
+                            <button class="icon-btn" onclick="changeLayer('bottom')"><i class="ri-download-line"></i> 置底</button>
+                        </div>
+                    </div>
+                    <div class="control-group" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 6px; border: 1px solid var(--border-color);">
+                        <label style="display:flex; align-items:center; cursor: pointer; margin-bottom: 0;">
+                            <input type="checkbox" id="stickerColorEnable" onchange="updateSelectedSticker('isSolid', this.checked)" style="width:auto; margin-right:8px;"> 
+                            <span style="color:var(--accent)">开启纯色模式</span>
+                        </label>
+                        <div id="stickerColorGroup" style="display:none; margin-top: 10px;">
+                            <label>选择颜色</label>
+                            <input type="color" id="stickerColor" value="#bd2828" oninput="updateSelectedSticker('color', this.value)">
+                        </div>
+                    </div>
+                    
+                    <div class="control-group" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); margin-top: 10px;">
+                        <label style="display:flex; align-items:center; cursor: pointer; margin-bottom: 0;">
+                            <input type="checkbox" id="stickerShadowEnable" onchange="updateSelectedSticker('shadowEnable', this.checked)" style="width:auto; margin-right:8px;"> 
+                            <span style="color:var(--accent)">启用投影 (Shadow)</span>
+                        </label>
+                        <div id="stickerShadowGroup" style="display:none; margin-top: 10px; border-top: 1px dashed #444; padding-top: 10px;">
+                            <div style="display:flex; gap:10px;">
+                                <div style="flex:1"><label>X 轴</label><input type="range" id="stickerShadowX" min="-30" max="30" value="5" oninput="updateSelectedSticker('shadowX', this.value)"></div>
+                                <div style="flex:1"><label>Y 轴</label><input type="range" id="stickerShadowY" min="-30" max="30" value="5" oninput="updateSelectedSticker('shadowY', this.value)"></div>
+                            </div>
+                            <div class="control-group"><label>模糊度</label><input type="range" id="stickerShadowBlur" min="0" max="50" value="5" oninput="updateSelectedSticker('shadowBlur', this.value)"></div>
+                            <div class="control-group" style="display:flex; gap:10px;">
+                                <div style="flex:1"><label>颜色</label><input type="color" id="stickerShadowColor" value="#000000" oninput="updateSelectedSticker('shadowColor', this.value)"></div>
+                                <div style="flex:1"><label>透明度</label><input type="range" id="stickerShadowOpacity" min="0" max="1" step="0.05" value="0.5" oninput="updateSelectedSticker('shadowOpacity', this.value)"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label>缩放</label>
+                        <input type="range" id="stickerScale" min="0.1" max="3.0" step="0.05" value="1" oninput="updateSelectedSticker('scale', this.value)">
+                    </div>
+                    <div class="control-group">
+                        <label>旋转</label>
+                        <input type="range" id="stickerRotate" min="-180" max="180" step="1" value="0" oninput="updateSelectedSticker('rotate', this.value)">
+                    </div>
+                    <div class="control-group">
+                        <label>透明度</label>
+                        <input type="range" id="stickerOpacity" min="0.1" max="1.0" step="0.05" value="1" oninput="updateSelectedSticker('opacity', this.value)">
+                    </div>
+                </div>
+                <div id="noStickerTip" style="padding:20px 0; text-align:center; color:#666; font-size:13px; border-top:1px dashed #444; margin-top:15px;">
+                    未选中任何贴纸
+                </div>
+            </div>
+        </details>
+
+        <details>
+            <summary>字体系统</summary>
+            <div class="panel-content">
+                <div style="margin-bottom: 25px;">
+                    <div class="control-group">
+                        <label style="color:var(--accent); font-weight:700;">1. 标题字体</label>
+                        <select id="titleFontSelect" onchange="updateFont('title')">
+                            <option value="'Noto Serif SC', serif">思源宋体</option>
+                            <option value="sans-serif">无衬线体</option>
+                            <option value="serif">系统宋体</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <button class="btn" onclick="document.getElementById('titleFontUpload').click()"><i class="ri-upload-2-line"></i> 上传标题字体</button>
+                        <input type="file" id="titleFontUpload" accept=".ttf,.otf,.woff" style="display:none" onchange="handleCustomFont(this, 'title')">
+                        <p id="titleFontStatus" style="font-size:11px; margin-top:5px; color:var(--text-sub);"></p>
+                    </div>
+                </div>
+                <div style="height:1px; background:var(--border-color); margin-bottom:25px;"></div>
+                <div>
+                    <div class="control-group">
+                        <label style="color:var(--accent); font-weight:700;">2. 正文字体</label>
+                        <select id="bodyFontSelect" onchange="updateFont('body')">
+                            <option value="'Noto Serif SC', serif">思源宋体</option>
+                            <option value="sans-serif">无衬线体</option>
+                            <option value="serif">系统宋体</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <button class="btn" onclick="document.getElementById('bodyFontUpload').click()"><i class="ri-upload-2-line"></i> 上传正文字体</button>
+                        <input type="file" id="bodyFontUpload" accept=".ttf,.otf,.woff" style="display:none" onchange="handleCustomFont(this, 'body')">
+                        <p id="bodyFontStatus" style="font-size:11px; margin-top:5px; color:var(--text-sub);"></p>
+                    </div>
+                </div>
+            </div>
+        </details>
+        
+        <details>
+            <summary>文字阴影特效</summary>
+            <div class="panel-content">
+                <div class="control-group">
+                    <label style="display:flex; align-items:center; color: var(--text-main); font-size:13px;">
+                        <input type="checkbox" id="shadowEnable" onchange="updateShadow()" style="width:auto; margin-right:10px;"> 启用文字阴影
+                    </label>
+                </div>
+                <div id="shadowControls" style="display:none; border-left: 2px solid var(--border-color); padding-left: 15px; margin-left: 5px; transition: all 0.3s;">
+                    <div class="control-group">
+                        <label>水平偏移 (X)</label>
+                        <input type="range" id="shadowX" min="-10" max="10" value="2" step="1" oninput="updateShadow()">
+                    </div>
+                    <div class="control-group">
+                        <label>垂直偏移 (Y)</label>
+                        <input type="range" id="shadowY" min="-10" max="10" value="2" step="1" oninput="updateShadow()">
+                    </div>
+                    <div class="control-group">
+                        <label>模糊程度</label>
+                        <input type="range" id="shadowBlur" min="0" max="20" value="4" step="1" oninput="updateShadow()">
+                    </div>
+                    <div class="control-group" style="display:flex; gap:10px;">
+                        <div style="flex:1">
+                            <label>颜色</label>
+                            <input type="color" id="shadowColor" value="#000000" oninput="updateShadow()">
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <label>透明度</label>
+                        <input type="range" id="shadowOpacity" min="0" max="1" value="0.3" step="0.05" oninput="updateShadow()">
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <details>
+            <summary>视觉风格 & 配色</summary>
+            <div class="panel-content">
+                <div class="control-group">
+                    <label>快速预设</label>
+                    <select id="themeSelect" onchange="applyPresetTheme()">
+                        <option value="warm">米白 · 护眼</option>
+                        <option value="clean">纯白 · 极简</option>
+                        <option value="vintage">羊皮 · 复古</option>
+                        <option value="dark">暗夜 · 沉浸</option>
+                    </select>
+                </div>
+                <div class="control-group" style="display:flex; gap:10px; border-top:1px dashed var(--border-color); padding-top:15px; margin-top:15px;">
+                    <div style="flex:1">
+                        <label>背景色</label>
+                        <input type="color" id="customBgColor" value="#f7f7f5" oninput="applyCustomColor()">
+                    </div>
+                    <div style="flex:1">
+                        <label>文字色</label>
+                        <input type="color" id="customTextColor" value="#2b2b2b" oninput="applyCustomColor()">
+                    </div>
+                </div>
+                <div class="control-group" style="border-top:1px dashed var(--border-color); padding-top:15px; margin-top:15px;">
+                    <label style="color:var(--accent)">★ 自定义背景图</label>
+                    <button class="btn" onclick="document.getElementById('bgUpload').click()"><i class="ri-image-line"></i> 上传背景图</button>
+                    <input type="file" id="bgUpload" accept="image/*" style="display:none" onchange="handleBackground(this)">
+                    <button class="btn" onclick="clearBackground()" style="margin-top:5px; border-color:#553333; color:#aa6666">❌ 清除背景图</button>
+                </div>
+                <div class="control-group">
+                    <label>页面宽度</label>
+                    <input type="range" id="cardWidth" min="450" max="800" value="600" oninput="reRenderPages()">
+                </div>
+                <div class="control-group">
+                    <label>字体大小</label>
+                    <input type="range" id="fontSize" min="14" max="24" value="17" oninput="reRenderPages()">
+                </div>
+                <div class="control-group">
+                    <label>行间距</label>
+                    <input type="range" id="lineHeight" min="1.6" max="2.6" step="0.1" value="2.2" oninput="reRenderPages()">
+                </div>
+                <div class="control-group">
+                    <label style="display:flex; align-items:center;">
+                        <input type="checkbox" id="indentCheck" checked onchange="reRenderPages()" style="width:auto; margin-right:8px;"> 开启段首缩进
+                    </label>
+                </div>
+            </div>
+        </details>
+
+        <details>
+            <summary>高级自定义</summary>
+            <div class="panel-content">
+                <div class="control-group" style="background:linear-gradient(to right, rgba(212,180,143,0.1), transparent); padding:10px; border-radius:6px; border:1px solid rgba(212,180,143,0.2);">
+                    <label style="color:var(--accent); font-weight:bold;">✨ 官方高级预设</label>
+                    <select id="presetSelect" onchange="loadPreset(this.value)">
+                        <option value="">-- 请选择风格 --</option>
+                        <option value="ticket">银票存根 (复古票据)</option>
+                        <option value="social">社交名片 (现代极简)</option>
+                        <option value="letter">见信如晤 (书信信笺)</option>
+                        <option value="data">核心看板 (数据分析)</option>
+                        <option value="tech">未来视界 (赛博HUD)</option>
+                        <option value="journal">浮生手记 (文艺手账)</option>
+                        <option value="magazine">先锋周刊 (现代杂志)</option>
+                        <option value="stamp">岁月邮戳 (邮票风格)</option>
+                        <option value="rpg">像素冒险 (RPG游戏)</option>
+                        <option value="movie">电影独白 (宽屏字幕)</option>
+                        <option value="ancient">古籍风格 (竖排线装)</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label>自定义 CSS</label>
+                    <textarea id="customCssInput" class="code-editor" placeholder="/* 示例: */&#10;.art-page { border-radius: 10px; }"></textarea>
+                </div>
+                <div class="control-group">
+                    <label>自定义 JS</label>
+                    <textarea id="customJsInput" class="code-editor" placeholder="// 示例:&#10;showToast('你好！','success');"></textarea>
+                </div>
+                <div style="display:flex; gap: 10px; margin-top:10px;">
+                    <button class="btn btn-run" onclick="applyCustomCode()" style="border-color:#4a8; color:#4a8; flex:1"><i class="ri-flashlight-line"></i> 立即应用代码</button>
+                    <button class="btn" onclick="clearCustomCode()" style="border-color:#b55; color:#b55; flex:0.6"><i class="ri-delete-bin-line"></i> 清除</button>
+                </div>
+            </div>
+        </details>
+
+        <div style="padding: 25px;">
+            <button class="btn btn-main" onclick="exportZip()"><i class="ri-file-zip-line"></i> 批量导出 (ZIP打包)</button>
+        </div>
+    </div>
+
+    <div class="workspace" id="pagesContainer"></div>
+
+    <!-- 外部 JS 文件 -->
+    <script src="script.js"></script>
+</body>
+</html>
